@@ -25,7 +25,25 @@ def main() -> None:
         )
     if not text.strip():
         raise SystemExit("formula must not be only white space")
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
+    # The grader mounts the output folder (default /output); honour the env
+    # override the harness sets, and clean only the folder's contents, never
+    # the folder itself: the grader mounts it, removing it fails with EPERM.
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    if os.path.isdir(out_dir):
+        for name in os.listdir(out_dir):
+            path = os.path.join(out_dir, name)
+            if os.path.isdir(path) and not os.path.islink(path):
+                for root, dirs, files in os.walk(path, topdown=False):
+                    for f in files:
+                        os.unlink(os.path.join(root, f))
+                    for d in dirs:
+                        os.rmdir(os.path.join(root, d))
+                os.rmdir(path)
+            else:
+                os.unlink(path)
+    else:
+        os.makedirs(out_dir, exist_ok=True)
+    OUTPUT_PATH = os.path.join(out_dir, "entry.txt")
     with open(OUTPUT_PATH, "w", encoding="utf-8", newline="") as handle:
         handle.write(text)
     # The grader reads the output as uid 65534: make it world-readable.
